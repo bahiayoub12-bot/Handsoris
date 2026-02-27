@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta http-equiv="Permissions-Policy" content="camera=*, microphone=*">
+    <title>التحكم بالمؤشر عبر حركة اليد 🖐️</title>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        html, body {
+            background: #0a0a1a;
+            color: #e0e0e0;
+            font-family: 'Tajawal', 'Segoe UI', sans-serif;
+            overflow-x: hidden;
+            min-height: 100vh;
+            min-height: -webkit-fill-available;
+            width: 100%;
+            touch-action: manipulation;
+        }
+
+        /* ===== Animated BG ===== */
+        .bg-animation { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+        .bg-animation .orb {
+            position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.12;
+            animation: floatOrb 18s ease-in-out infinite alternate;
+        }
+        .orb:nth-child(1) { width: 300px; height: 300px; background: #667eea; top: -80px; left: -80px; }
+        .orb:nth-child(2) { width: 250px; height: 250px; background: #764ba2; bottom: -60px; right: -60px; animation-delay: -6s; }
+        .orb:nth-child(3) { width: 200px; height: 200px; background: #f093fb; top: 40%; left: 40%; animation-delay: -12s; }
+        @keyframes floatOrb {
+            0% { transform: translate(0,0) scale(1); }
+            50% { transform: translate(50px,-40px) scale(1.1); }
+            100% { transform: translate(-30px,30px) scale(0.95); }
+        }
+
+        /* ===== Permission Screen ===== */
+        .permission-screen {
+            position: fixed; inset: 0; z-index: 9999;
+            background: linear-gradient(135deg, #0a0a1a 0%, #141432 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 30px; text-align: center;
+            transition: opacity 0.5s, visibility 0.5s;
+        }
+        .permission-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+        .perm-icon { font-size: 5rem; margin-bottom: 20px; animation: bounceIn 1s ease; }
+        @keyframes bounceIn {
+            0% { transform: scale(0); opacity: 0; }
+            60% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .perm-title {
+            font-size: 1.8rem; font-weight: 800; margin-bottom: 12px;
+            background: linear-gradient(135deg, #667eea, #764ba2, #f093fb);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .perm-desc { color: #8888aa; font-size: 1rem; line-height: 2; max-width: 450px; margin-bottom: 30px; }
+        .perm-desc strong { color: #b0b0d0; }
+
+        .start-camera-btn {
+            padding: 18px 50px; border: none; border-radius: 16px;
+            font-size: 1.2rem; font-family: 'Tajawal', sans-serif; font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white; cursor: pointer;
+            box-shadow: 0 8px 30px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s; position: relative; overflow: hidden;
+            animation: pulseBtn 2s ease-in-out infinite;
+        }
+        .start-camera-btn:hover { transform: translateY(-3px); box-shadow: 0 12px 40px rgba(102, 126, 234, 0.6); }
+        .start-camera-btn:active { transform: scale(0.95); }
+        @keyframes pulseBtn {
+            0%, 100% { box-shadow: 0 8px 30px rgba(102, 126, 234, 0.4); }
+            50% { box-shadow: 0 8px 40px rgba(102, 126, 234, 0.7); }
+        }
+
+        .perm-steps {
+            margin-top: 25px; text-align: right; background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.06); border-radius: 14px;
+            padding: 18px 22px; max-width: 400px; width: 100%;
+        }
+        .perm-steps-title { color: #667eea; font-weight: 700; margin-bottom: 10px; font-size: 0.9rem; }
+        .perm-step {
+            color: #7777aa; font-size: 0.82rem; line-height: 2.2; display: flex; gap: 8px; align-items: flex-start;
+        }
+        .perm-step-num {
+            background: rgba(102,126,234,0.15); color: #667eea; border-radius: 50%;
+            width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+            font-size: 0.7rem; font-weight: 700; flex-shrink: 0; margin-top: 4px;
+        }
+
+        .perm-error {
+            margin-top: 20px; padding: 14px 20px; border-radius: 12px;
+            background: rgba(255,50,50,0.1); border: 1px solid rgba(255,50,50,0.25);
+            color: #ff6b6b; font-size: 0.85rem; line-height: 1.8; max-width: 450px;
+            display: none;
+        }
+
+        .retry-btn {
+            margin-top: 15px; padding: 12px 30px; border: 1px solid rgba(102,126,234,0.3);
+            border-radius: 12px; background: rgba(102,126,234,0.1); color: #667eea;
+            font-family: 'Tajawal', sans-serif; font-size: 0.95rem; font-weight: 600;
+            cursor: pointer; transition: all 0.3s; display: none;
+        }
+        .retry-btn:hover { background: rgba(102,126,234,0.2); }
+
+        /* ===== Loading Overlay ===== */
+        .loading-overlay {
+            position: fixed; inset: 0; z-index: 8000;
+            background: rgba(10, 10, 26, 0.95);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.5s;
+        }
+        .loading-overlay.hidden { opacity: 0; pointer-events: none; }
+        .loading-spinner {
+            width: 45px; height: 45px; border: 3px solid rgba(102,126,234,0.2);
+            border-top-color: #667eea; border-radius: 50%;
+            animation: spin 0.8s linear infinite; margin-bottom: 18px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { color: #667eea; font-size: 0.95rem; font-weight: 500; }
+        .loading-sub { color: #555; font-size: 0.78rem; margin-top: 8px; }
+
+        /* ===== Header ===== */
+        .header {
+            background: rgba(15, 15, 35, 0.88); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+            padding: 10px 18px; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid rgba(102, 126, 234, 0.15);
+            position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+        }
+        .header h1 {
+            font-size: 1rem; font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2, #f093fb);
+            background-size: 200% 200%; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            animation: gradShift 4s ease infinite; white-space: nowrap;
+        }
+        @keyframes gradShift { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+
+        .status-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .status-item {
+            display: flex; align-items: center; gap: 5px; font-size: 0.68rem;
+            background: rgba(255,255,255,0.04); padding: 4px 10px; border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .status-dot {
+            width: 8px; height: 8px; border-radius: 50%; background: #ff4444;
+            transition: all 0.4s; flex-shrink: 0;
+        }
+        .status-dot.active { background: #44ff88; box-shadow: 0 0 10px rgba(68,255,136,0.6); }
+        .status-dot.loading { background: #ffaa00; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.4; transform:scale(0.7); } }
+
+        /* ===== Main ===== */
+        .main-content {
+            position: relative; z-index: 10; padding-top: 70px;
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh; gap: 18px; padding-bottom: 80px; padding-left: 12px; padding-right: 12px;
+        }
+        .title-section { text-align: center; max-width: 550px; }
+        .title-section .icon-hand { font-size: 2.5rem; display: block; margin-bottom: 6px; animation: wave 2s ease-in-out infinite; }
+        @keyframes wave { 0%,100% { transform: rotate(0); } 25% { transform: rotate(14deg); } 75% { transform: rotate(-10deg); } }
+        .title-section h2 {
+            font-size: 1.4rem; font-weight: 800; margin-bottom: 8px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .title-section p { color: #7777aa; line-height: 1.9; font-size: 0.85rem; }
+
+        /* ===== Info Cards ===== */
+        .info-cards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: 600px; width: 100%; }
+        .info-card {
+            background: rgba(20, 20, 50, 0.6); backdrop-filter: blur(8px);
+            border: 1px solid rgba(102, 126, 234, 0.12); border-radius: 12px;
+            padding: 12px 16px; text-align: center; flex: 1; min-width: 140px;
+            transition: all 0.3s;
+        }
+        .info-card:hover { border-color: rgba(102,126,234,0.35); transform: translateY(-2px); }
+        .info-card .ic-icon { font-size: 1.3rem; margin-bottom: 4px; }
+        .info-card .ic-label { font-size: 0.68rem; color: #667eea; margin-bottom: 3px; font-weight: 500; }
+        .info-card .ic-value { font-size: 1.3rem; font-weight: 700; color: #e0e0ff; }
+        .info-card .ic-value.green { color: #44ff88; }
+
+        /* ===== Test Buttons ===== */
+        .test-title { font-size: 0.9rem; color: #667eea; font-weight: 600; margin-top: 8px; }
+        .test-buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: 500px; }
+        .test-btn {
+            padding: 12px 24px; border: none; border-radius: 12px;
+            font-size: 0.9rem; font-family: 'Tajawal', sans-serif; font-weight: 700;
+            cursor: pointer; transition: all 0.3s; position: relative; overflow: hidden;
+        }
+        .test-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.3); }
+        .test-btn:active { transform: scale(0.92); }
+        .btn-purple { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .btn-pink { background: linear-gradient(135deg, #f093fb, #f5576c); color: white; }
+        .btn-blue { background: linear-gradient(135deg, #4facfe, #00f2fe); color: #1a1a2e; }
+        .btn-green { background: linear-gradient(135deg, #43e97b, #38f9d7); color: #1a1a2e; }
+        .btn-orange { background: linear-gradient(135deg, #fa709a, #fee140); color: #1a1a2e; }
+        .btn-dark { background: linear-gradient(135deg, #30305a, #1a1a3e); color: #aaa; border: 1px solid rgba(102,126,234,0.3); }
+
+        .last-clicked { color: #6b6b8d; font-size: 0.82rem; min-height: 22px; transition: all 0.3s; }
+        .last-clicked.highlight { color: #667eea; font-weight: 600; }
+
+        /* ===== Video Container ===== */
+        .video-container {
+            position: fixed; bottom: 12px; right: 12px;
+            width: 200px; border-radius: 14px; overflow: hidden;
+            border: 2px solid rgba(102, 126, 234, 0.25);
+            box-shadow: 0 6px 28px rgba(0,0,0,0.5); z-index: 200; background: #111;
+        }
+        .video-label {
+            background: rgba(15,15,35,0.9); padding: 5px 10px;
+            font-size: 0.62rem; color: #667eea; text-align: center; font-weight: 600;
+        }
+        .video-container video {
+            width: 100%; height: 150px; object-fit: cover;
+            transform: scaleX(-1); display: block;
+        }
+        .video-container canvas {
+            position: absolute; top: 24px; left: 0;
+            width: 100%; height: 150px; transform: scaleX(-1); pointer-events: none;
+        }
+        .toggle-video-btn {
+            position: fixed; bottom: 12px; right: 220px; z-index: 201;
+            width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(102,126,234,0.3);
+            background: rgba(15,15,35,0.8); color: #667eea; font-size: 1rem;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            backdrop-filter: blur(10px); transition: all 0.3s;
+        }
+        .toggle-video-btn:hover { background: rgba(102,126,234,0.2); }
+
+        /* ===== Coords ===== */
+        .coords-display {
+            position: fixed; bottom: 12px; left: 12px;
+            background: rgba(15,15,35,0.85); backdrop-filter: blur(12px);
+            border: 1px solid rgba(102,126,234,0.15); border-radius: 10px;
+            padding: 10px 14px; font-size: 0.68rem; color: #8888aa;
+            z-index: 200; font-family: 'Courier New', monospace; direction: ltr;
+            min-width: 150px; display: none;
+        }
+        .coord-row { display: flex; justify-content: space-between; margin-bottom: 2px; }
+        .coord-label { color: #667eea; }
+        .coord-value { color: #e0e0ff; }
+
+        /* ===== Hand Cursor ===== */
+        #hand-cursor {
+            position: fixed; width: 26px; height: 26px; border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(255,80,80,0.9), rgba(200,30,30,0.7));
+            border: 2.5px solid rgba(255,120,120,0.9);
+            pointer-events: none; z-index: 10000; transform: translate(-50%, -50%);
+            transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, width 0.15s, height 0.15s;
+            display: none;
+            box-shadow: 0 0 12px rgba(255,80,80,0.4), inset 0 0 6px rgba(255,255,255,0.1);
+        }
+        #hand-cursor.clicking {
+            background: radial-gradient(circle at 30% 30%, rgba(80,255,120,0.9), rgba(30,200,80,0.7));
+            border-color: rgba(120,255,150,0.9);
+            box-shadow: 0 0 22px rgba(80,255,120,0.6), 0 0 44px rgba(80,255,120,0.2);
+            width: 32px; height: 32px;
+        }
+
+        .cursor-trail {
+            position: fixed; border-radius: 50%; pointer-events: none;
+            z-index: 9999; transform: translate(-50%, -50%);
+        }
+
+        @keyframes rippleAnim {
+            0% { width: 0; height: 0; opacity: 1; }
+            100% { width: 70px; height: 70px; opacity: 0; }
+        }
+        .ripple-effect {
+            position: fixed; border-radius: 50%;
+            border: 2px solid rgba(100,255,150,0.7);
+            transform: translate(-50%, -50%); pointer-events: none;
+            z-index: 9998; animation: rippleAnim 0.5s ease-out forwards;
+        }
+
+        /* ===== Background Mode Banner ===== */
+        .bg-mode-banner {
+            position: fixed; top: 55px; left: 50%; transform: translateX(-50%);
+            background: rgba(255,170,0,0.15); border: 1px solid rgba(255,170,0,0.3);
+            color: #ffaa00; padding: 6px 18px; border-radius: 20px;
+            font-size: 0.72rem; z-index: 300; display: none; white-space: nowrap;
+        }
+
+        /* ===== Error ===== */
+        .error-msg {
+            background: rgba(255,50,50,0.1); border: 1px solid rgba(255,50,50,0.25);
+            padding: 12px 20px; border-radius: 10px; color: #ff6b6b;
+            display: none; max-width: 460px; text-align: center;
+            font-size: 0.82rem; line-height: 1.8;
+        }
+
+        /* ===== Mobile Responsive ===== */
+        @media (max-width: 768px) {
+            .header { flex-direction: column; gap: 6px; padding: 8px 12px; }
+            .header h1 { font-size: 0.85rem; }
+            .status-bar { gap: 5px; justify-content: center; }
+            .status-item { font-size: 0.6rem; padding: 3px 7px; }
+            .main-content { padding-top: 90px; gap: 14px; }
+            .title-section h2 { font-size: 1.15rem; }
+            .title-section p { font-size: 0.78rem; }
+            .title-section .icon-hand { font-size: 2rem; }
+            .video-container { width: 140px; bottom: 8px; right: 8px; }
+            .video-container video, .video-container canvas { height: 105px; }
+            .video-label { font-size: 0.55rem; padding: 3px 6px; }
+            .toggle-video-btn { right: 156px; bottom: 8px; width: 30px; height: 30px; font-size: 0.8rem; }
+            .test-btn { padding: 10px 18px; font-size: 0.8rem; }
+            .coords-display { display: none !important; }
+            .info-card { min-width: 100px; padding: 10px 12px; }
+            .info-card .ic-value { font-size: 1.1rem; }
+            .perm-title { font-size: 1.4rem; }
+            .perm-desc { font-size: 0.88rem; }
+            .start-camera-btn { padding: 15px 40px; font-size: 1.05rem; }
+        }
+
+        @media (max-width: 400px) {
+            .info-cards { gap: 6px; }
+            .info-card { min-width: 90px; }
+            .test-buttons { gap: 6px; }
+            .test-btn { padding: 8px 14px; font-size: 0.75rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-animation"><div class="orb"></div><div class="orb"></div><div class="orb"></div></div>
+
+    <!-- ====== Permission Screen ====== -->
+    <div class="permission-screen" id="permission-screen">
+        <div class="perm-icon">📸</div>
+        <div class="perm-title">السماح بالوصول للكاميرا</div>
+        <div class="perm-desc">
+            يحتاج التطبيق للوصول إلى <strong>الكاميرا الأمامية</strong> لتتبع حركة يدك والتحكم بالمؤشر.
+            <br>لا يتم تسجيل أو إرسال أي بيانات — كل شيء يعمل محلياً على جهازك.
+        </div>
+
+        <button class="start-camera-btn" id="start-camera-btn" onclick="requestCameraAccess()">
+            📹 تشغيل الكاميرا والبدء
+        </button>
+
+        <div class="perm-error" id="perm-error"></div>
+        <button class="retry-btn" id="retry-btn" onclick="requestCameraAccess()">🔄 إعادة المحاولة</button>
+
+        <div class="perm-steps">
+            <div class="perm-steps-title">📋 إذا ظهرت مشكلة في الأذونات:</div>
+            <div class="perm-step">
+                <span class="perm-step-num">1</span>
+                <span>اضغط على زر "تشغيل الكاميرا" أعلاه</span>
+            </div>
+            <div class="perm-step">
+                <span class="perm-step-num">2</span>
+                <span>عند ظهور نافذة الإذن، اختر <strong>"السماح / Allow"</strong></span>
+            </div>
+            <div class="perm-step">
+                <span class="perm-step-num">3</span>
+                <span>إذا رفضت سابقاً: اذهب إلى <strong>إعدادات المتصفح ← أذونات المواقع ← الكاميرا</strong> وفعّلها</span>
+            </div>
+            <div class="perm-step">
+                <span class="perm-step-num">4</span>
+                <span>على الهاتف: تأكد من إعطاء <strong>المتصفح/التطبيق</strong> إذن الكاميرا من إعدادات الجهاز</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== Loading Overlay ====== -->
+    <div class="loading-overlay hidden" id="loading-overlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">جاري تحميل نظام التتبع...</div>
+        <div class="loading-sub" id="loading-sub">تهيئة MediaPipe...</div>
+    </div>
+
+    <!-- ====== Header ====== -->
+    <header class="header">
+        <h1>🖐️ التحكم بالمؤشر عبر اليد</h1>
+        <div class="status-bar">
+            <div class="status-item">
+                <span class="status-dot" id="camera-status"></span>
+                <span id="camera-status-text">الكاميرا: —</span>
+            </div>
+            <div class="status-item">
+                <span class="status-dot" id="hand-status"></span>
+                <span id="hand-status-text">اليد: —</span>
+            </div>
+            <div class="status-item">
+                <span class="status-dot" id="click-status"></span>
+                <span id="click-status-text">النقر: —</span>
+            </div>
+            <div class="status-item">
+                <span class="status-dot" id="py-status"></span>
+                <span id="py-status-text">المعالج: JS</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ====== Background Mode Banner ====== -->
+    <div class="bg-mode-banner" id="bg-banner">⏸️ التطبيق متوقف مؤقتاً — ارجع للتطبيق لاستئناف التتبع</div>
+
+    <!-- ====== Main Content ====== -->
+    <main class="main-content">
+        <div class="title-section">
+            <span class="icon-hand">🤚</span>
+            <h2>نظام التحكم الذكي بالمؤشر</h2>
+            <p>
+                ☝️ حرّك <strong>إصبع السبابة</strong> للتحكم بالمؤشر
+                <br>🤏 قرّب <strong>الإبهام من السبابة</strong> للنقر — يتحول المؤشر إلى <span style="color:#44ff88">الأخضر</span>
+            </p>
+        </div>
+
+        <div id="error-message" class="error-msg"></div>
+
+        <div class="info-cards">
+            <div class="info-card">
+                <div class="ic-icon">🖱️</div>
+                <div class="ic-label">عدد النقرات</div>
+                <div class="ic-value green" id="click-count">0</div>
+            </div>
+            <div class="info-card">
+                <div class="ic-icon">📐</div>
+                <div class="ic-label">المسافة</div>
+                <div class="ic-value" id="finger-distance">—</div>
+            </div>
+            <div class="info-card">
+                <div class="ic-icon">📍</div>
+                <div class="ic-label">الموضع</div>
+                <div class="ic-value" id="cursor-position" style="font-size:0.9rem;">—</div>
+            </div>
+        </div>
+
+        <div class="test-title">🧪 أزرار تجريبية — انقر عليها بيدك</div>
+        <div class="test-buttons">
+            <button class="test-btn btn-purple" data-name="💜 البنفسجي">💜 البنفسجي</button>
+            <button class="test-btn btn-pink" data-name="💗 الوردي">💗 الوردي</button>
+            <button class="test-btn btn-blue" data-name="💙 الأزرق">💙 الأزرق</button>
+            <button class="test-btn btn-green" data-name="💚 الأخضر">💚 الأخضر</button>
+            <button class="test-btn btn-orange" data-name="🧡 البرتقالي">🧡 البرتقالي</button>
+            <button class="test-btn btn-dark" data-name="🖤 الداكن">🖤 الداكن</button>
+        </div>
+        <div class="last-clicked" id="last-clicked">آخر زر: لم يتم النقر بعد</div>
+    </main>
+
+    <!-- ====== Hand Cursor ====== -->
+    <div id="hand-cursor"></div>
+
+    <!-- ====== Video ====== -->
+    <div class="video-container" id="video-container">
+        <div class="video-label">📹 الكاميرا</div>
+        <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="video-canvas"></canvas>
+    </div>
+    <button class="toggle-video-btn" id="toggle-video" onclick="toggleVideo()" title="إخفاء/إظهار الكاميرا">👁️</button>
+
+    <!-- ====== Coords ====== -->
+    <div class="coords-display" id="coords-display">
+        <div class="coord-row"><span class="coord-label">X:</span><span class="coord-value" id="coord-x">0</span></div>
+        <div class="coord-row"><span class="coord-label">Y:</span><span class="coord-value" id="coord-y">0</span></div>
+        <div class="coord-row"><span class="coord-label">Dist:</span><span class="coord-value" id="coord-dist">0</span></div>
+        <div class="coord-row"><span class="coord-label">FPS:</span><span class="coord-value" id="coord-fps">0</span></div>
+    </div>
+
+    <!-- ====== PyScript ====== -->
+    <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+    <script type="py">
+import js
+from pyodide.ffi import create_proxy
+import math
+
+cursor_x = 0.0
+cursor_y = 0.0
+is_clicking = False
+prev_clicking = False
+smoothing = 0.32
+click_thresh = 0.05
+frame_n = 0
+
+def process_hand_data(raw_x, raw_y, distance):
+    global cursor_x, cursor_y, is_clicking, prev_clicking, frame_n
+    frame_n += 1
+    mx = 1.0 - float(raw_x)
+    ny = float(raw_y)
+    dist = float(distance)
+    sw = js.window.innerWidth
+    sh = js.window.innerHeight
+    pad = 0.08
+    mx2 = max(0.0, min(1.0, (mx - pad) / (1.0 - 2 * pad)))
+    ny2 = max(0.0, min(1.0, (ny - pad) / (1.0 - 2 * pad)))
+    tx = mx2 * sw
+    ty = ny2 * sh
+    if frame_n <= 3:
+        cursor_x = tx
+        cursor_y = ty
+    else:
+        cursor_x += (tx - cursor_x) * smoothing
+        cursor_y += (ty - cursor_y) * smoothing
+    prev_clicking = is_clicking
+    is_clicking = dist < click_thresh
+    new_click = is_clicking and not prev_clicking
+    js.updateCursorFromPython(round(cursor_x, 1), round(cursor_y, 1), is_clicking, new_click, round(dist, 4))
+
+js.globalThis.pyProcessHandData = create_proxy(process_hand_data)
+js.globalThis.pyScriptReady = True
+
+dot = js.document.getElementById("py-status")
+txt = js.document.getElementById("py-status-text")
+if dot:
+    dot.classList.add("active")
+if txt:
+    txt.textContent = "المعالج: Python ✓"
+js.console.log("PyScript ready")
+    </script>
+
+    <!-- ====== MediaPipe ====== -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+    <!-- ====== Main App Logic ====== -->
+    <script>
+    'use strict';
+
+    // DOM
+    const cursorEl       = document.getElementById('hand-cursor');
+    const videoEl        = document.getElementById('webcam');
+    const canvasEl       = document.getElementById('video-canvas');
+    const canvasCtx      = canvasEl.getContext('2d');
+    const loadingOverlay = document.getElementById('loading-overlay');
+    const loadingSub     = document.getElementById('loading-sub');
+    const permScreen     = document.getElementById('permission-screen');
+    const permError      = document.getElementById('perm-error');
+    const retryBtn       = document.getElementById('retry-btn');
+    const errorMessage   = document.getElementById('error-message');
+    const clickCountEl   = document.getElementById('click-count');
+    const lastClickedEl  = document.getElementById('last-clicked');
+    const fingerDistEl   = document.getElementById('finger-distance');
+    const cursorPosEl    = document.getElementById('cursor-position');
+    const coordsDisplay  = document.getElementById('coords-display');
+    const coordX         = document.getElementById('coord-x');
+    const coordY         = document.getElementById('coord-y');
+    const coordDist      = document.getElementById('coord-dist');
+    const coordFps       = document.getElementById('coord-fps');
+    const bgBanner       = document.getElementById('bg-banner');
+
+    const camDot  = document.getElementById('camera-status');
+    const camText = document.getElementById('camera-status-text');
+    const handDot = document.getElementById('hand-status');
+    const handText= document.getElementById('hand-status-text');
+    const clkDot  = document.getElementById('click-status');
+    const clkText = document.getElementById('click-status-text');
+
+    // State
+    let totalClicks = 0, lastClickTime = 0, handDetected = false;
+    let trailDots = [];
+    const MAX_TRAIL = 6;
+    let fbX = 0, fbY = 0;
+    const FB_SMOOTH = 0.32;
+    let frameCount = 0, lastFpsTime = performance.now(), currentFps = 0;
+    let cameraStream = null;
+    let mpHands = null, mpCamera = null;
+    let isAppVisible = true;
+    let wakeLock = null;
+
+    // ====== Toggle Video ======
+    window.toggleVideo = function() {
+        const vc = document.getElementById('video-container');
+        const tb = document.getElementById('toggle-video');
+        if (vc.style.display === 'none') {
+            vc.style.display = '';
+            tb.textContent = '👁️';
+        } else {
+            vc.style.display = 'none';
+            tb.textContent = '👁️‍🗨️';
+        }
+    };
+
+    // ====== Wake Lock (keep screen on) ======
+    async function requestWakeLock() {
+        try {
+            if ('wakeLock' in navigator) {
+                wakeLock = await navigator.wakeLock.request('screen');
+                console.log('Wake lock acquired');
+                wakeLock.addEventListener('release', () => { console.log('Wake lock released'); });
+            }
+        } catch (e) { console.log('Wake lock not available:', e); }
+    }
+
+    // ====== Visibility Change (background handling) ======
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+            isAppVisible = false;
+            bgBanner.style.display = 'block';
+            // Keep camera running but reduce processing
+        } else {
+            isAppVisible = true;
+            bgBanner.style.display = 'none';
+            requestWakeLock();
+        }
+    });
+
+    // ====== Cursor Update ======
+    window.updateCursorFromPython = function(x, y, clicking, newClick, dist) {
+        cursorEl.style.display = 'block';
+        cursorEl.style.left = x + 'px';
+        cursorEl.style.top  = y + 'px';
+
+        fingerDistEl.textContent = dist.toFixed(3);
+        cursorPosEl.textContent  = Math.round(x) + ', ' + Math.round(y);
+
+        coordsDisplay.style.display = '';
+        coordX.textContent    = Math.round(x);
+        coordY.textContent    = Math.round(y);
+        coordDist.textContent = dist.toFixed(3);
+
+        addTrailDot(x, y, clicking);
+
+        if (clicking) {
+            cursorEl.classList.add('clicking');
+            clkDot.classList.add('active');
+            clkText.textContent = 'النقر: نشط 🟢';
+        } else {
+            cursorEl.classList.remove('clicking');
+            clkDot.classList.remove('active');
+            clkText.textContent = 'النقر: —';
+        }
+
+        if (newClick) {
+            const now = Date.now();
+            if (now - lastClickTime > 400) {
+                lastClickTime = now;
+                performClick(x, y);
+            }
+        }
+    };
+
+    // ====== Trail ======
+    function addTrailDot(x, y, clicking) {
+        const dot = document.createElement('div');
+        dot.className = 'cursor-trail';
+        const sz = clicking ? 10 : 7;
+        const cl = clicking ? 'rgba(80,255,120,0.35)' : 'rgba(255,80,80,0.25)';
+        dot.style.cssText = `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;background:${cl};`;
+        document.body.appendChild(dot);
+        trailDots.push({ el: dot, born: performance.now() });
+        while (trailDots.length > MAX_TRAIL) { trailDots.shift().el.remove(); }
+    }
+    setInterval(() => {
+        const now = performance.now();
+        trailDots = trailDots.filter(d => {
+            if (now - d.born > 250) { d.el.remove(); return false; }
+            d.el.style.opacity = Math.max(0, 1 - (now - d.born) / 250);
+            return true;
+        });
+    }, 80);
+
+    // ====== Click ======
+    function performClick(x, y) {
+        cursorEl.style.display = 'none';
+        const el = document.elementFromPoint(x, y);
+        cursorEl.style.display = 'block';
+        if (el) {
+            el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window }));
+            totalClicks++;
+            clickCountEl.textContent = totalClicks;
+            createRipple(x, y);
+        }
+    }
+
+    function createRipple(x, y) {
+        const r = document.createElement('div');
+        r.className = 'ripple-effect';
+        r.style.left = x + 'px'; r.style.top = y + 'px';
+        document.body.appendChild(r);
+        setTimeout(() => r.remove(), 550);
+    }
+
+    // ====== Test Buttons ======
+    document.querySelectorAll('.test-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const name = this.dataset.name;
+            lastClickedEl.textContent = 'آخر زر: ' + name;
+            lastClickedEl.classList.add('highlight');
+            setTimeout(() => lastClickedEl.classList.remove('highlight'), 2000);
+            this.style.transform = 'scale(0.88)';
+            this.style.boxShadow = '0 0 25px rgba(102,126,234,0.5)';
+            setTimeout(() => { this.style.transform = ''; this.style.boxShadow = ''; }, 200);
+        });
+    });
+
+    // ====== Fallback Cursor ======
+    function updateCursorFallback(rawX, rawY, distance) {
+        const mx = 1.0 - rawX;
+        const pad = 0.08;
+        let mapX = Math.max(0, Math.min(1, (mx - pad) / (1 - 2 * pad)));
+        let mapY = Math.max(0, Math.min(1, (rawY - pad) / (1 - 2 * pad)));
+        const tX = mapX * window.innerWidth;
+        const tY = mapY * window.innerHeight;
+        if (fbX === 0 && fbY === 0) { fbX = tX; fbY = tY; }
+        fbX += (tX - fbX) * FB_SMOOTH;
+        fbY += (tY - fbY) * FB_SMOOTH;
+        const clicking = distance < 0.05;
+        const now = Date.now();
+        const newClick = clicking && (now - lastClickTime > 400);
+        window.updateCursorFromPython(
+            Math.round(fbX * 10) / 10,
+            Math.round(fbY * 10) / 10,
+            clicking, newClick,
+            Math.round(distance * 10000) / 10000
+        );
+    }
+
+    // ====== Draw Skeleton ======
+    function drawHandLandmarks(landmarks) {
+        const w = canvasEl.width, h = canvasEl.height;
+        canvasCtx.clearRect(0, 0, w, h);
+        const conns = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+                       [5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],
+                       [13,17],[17,18],[18,19],[19,20],[0,17]];
+        canvasCtx.strokeStyle = 'rgba(102,126,234,0.5)';
+        canvasCtx.lineWidth = 1.5;
+        conns.forEach(([a,b]) => {
+            canvasCtx.beginPath();
+            canvasCtx.moveTo(landmarks[a].x * w, landmarks[a].y * h);
+            canvasCtx.lineTo(landmarks[b].x * w, landmarks[b].y * h);
+            canvasCtx.stroke();
+        });
+        landmarks.forEach((lm, i) => {
+            const spec = (i === 4 || i === 8);
+            canvasCtx.beginPath();
+            canvasCtx.arc(lm.x * w, lm.y * h, spec ? 4 : 2, 0, Math.PI * 2);
+            canvasCtx.fillStyle = spec ? (i === 8 ? '#ff4444' : '#44aaff') : 'rgba(255,255,255,0.6)';
+            canvasCtx.fill();
+        });
+    }
+
+    // ====== FPS ======
+    function updateFps() {
+        frameCount++;
+        const now = performance.now();
+        if (now - lastFpsTime >= 1000) {
+            currentFps = frameCount;
+            frameCount = 0;
+            lastFpsTime = now;
+            coordFps.textContent = currentFps;
+        }
+    }
+
+    // ====== MediaPipe Results ======
+    function onResults(results) {
+        if (!isAppVisible) return; // Skip processing when in background
+        updateFps();
+
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+            const lm = results.multiHandLandmarks[0];
+            if (!handDetected) {
+                handDetected = true;
+                handDot.classList.add('active');
+                handText.textContent = 'اليد: مكتشفة ✓';
+            }
+            drawHandLandmarks(lm);
+            const idx = lm[8], thb = lm[4];
+            const dx = idx.x - thb.x, dy = idx.y - thb.y, dz = (idx.z||0) - (thb.z||0);
+            const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+
+            if (window.pyScriptReady && window.pyProcessHandData) {
+                try { window.pyProcessHandData(idx.x, idx.y, dist); }
+                catch(e) { updateCursorFallback(idx.x, idx.y, dist); }
+            } else {
+                updateCursorFallback(idx.x, idx.y, dist);
+            }
+        } else {
+            if (handDetected) {
+                handDetected = false;
+                handDot.classList.remove('active');
+                handText.textContent = 'اليد: غير مكتشفة';
+                cursorEl.style.display = 'none';
+                canvasCtx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+                fingerDistEl.textContent = '—';
+                cursorPosEl.textContent = '—';
+                clkDot.classList.remove('active');
+                clkText.textContent = 'النقر: —';
+            }
+        }
+    }
+
+    // ====== Initialize MediaPipe ======
+    function initMediaPipe(stream) {
+        loadingSub.textContent = 'تهيئة MediaPipe Hands...';
+
+        if (typeof Hands === 'undefined') {
+            console.log('Waiting for MediaPipe scripts...');
+            setTimeout(() => initMediaPipe(stream), 500);
+            return;
+        }
+
+        try {
+            mpHands = new Hands({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+            mpHands.setOptions({
+                maxNumHands: 1,
+                modelComplexity: 1,
+                minDetectionConfidence: 0.65,
+                minTrackingConfidence: 0.5
+            });
+            mpHands.onResults(onResults);
+
+            canvasEl.width  = 200;
+            canvasEl.height = 150;
+
+            loadingSub.textContent = 'تحميل نموذج الذكاء الاصطناعي...';
+
+            mpCamera = new Camera(videoEl, {
+                onFrame: async () => {
+                    if (!isAppVisible) return;
+                    try { await mpHands.send({ image: videoEl }); } catch(e) {}
+                },
+                width: 640,
+                height: 480
+            });
+
+            // Override the camera's stream with our existing stream
+            videoEl.srcObject = stream;
+
+            mpCamera.start().then(() => {
+                console.log('MediaPipe camera started');
+                loadingOverlay.classList.add('hidden');
+                requestWakeLock();
+            }).catch(err => {
+                console.warn('Camera.start() failed, using manual approach:', err);
+                // Manual approach: directly use the stream
+                startManualProcessing(stream);
+            });
+
+        } catch(err) {
+            console.error('MediaPipe init error:', err);
+            showMainError('خطأ في تهيئة نظام التتبع: ' + err.message);
+            loadingOverlay.classList.add('hidden');
+        }
+    }
+
+    // ====== Manual Processing (fallback if Camera util fails) ======
+    function startManualProcessing(stream) {
+        videoEl.srcObject = stream;
+        videoEl.play().catch(()=>{});
+        loadingOverlay.classList.add('hidden');
+
+        async function processFrame() {
+            if (!isAppVisible) { requestAnimationFrame(processFrame); return; }
+            if (videoEl.readyState >= 2 && mpHands) {
+                try { await mpHands.send({ image: videoEl }); } catch(e) {}
+            }
+            requestAnimationFrame(processFrame);
+        }
+        requestAnimationFrame(processFrame);
+        requestWakeLock();
+    }
+
+    function showMainError(msg) {
+        errorMessage.style.display = 'block';
+        errorMessage.innerHTML = '⚠️ ' + msg;
+    }
+
+    // ====== Request Camera Access (called by button click) ======
+    window.requestCameraAccess = async function() {
+        const startBtn = document.getElementById('start-camera-btn');
+        startBtn.textContent = '⏳ جاري طلب الإذن...';
+        startBtn.style.pointerEvents = 'none';
+        startBtn.style.opacity = '0.6';
+        permError.style.display = 'none';
+        retryBtn.style.display = 'none';
+
+        // Step 1: Check if getUserMedia is available
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showPermError('متصفحك لا يدعم الوصول للكاميرا. جرّب استخدام Chrome أو Firefox أو Safari.');
+            resetStartBtn();
+            return;
+        }
+
+        // Step 2: Try different camera configurations
+        const configs = [
+            { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } },
+            { video: { facingMode: 'user' } },
+            { video: { facingMode: { exact: 'user' } } },
+            { video: { width: { ideal: 640 }, height: { ideal: 480 } } },
+            { video: true }
+        ];
+
+        let stream = null;
+
+        for (let i = 0; i < configs.length; i++) {
+            try {
+                console.log(`Trying camera config ${i + 1}/${configs.length}:`, configs[i]);
+                stream = await navigator.mediaDevices.getUserMedia(configs[i]);
+                console.log('Camera access granted with config', i + 1);
+                break;
+            } catch(err) {
+                console.warn(`Config ${i + 1} failed:`, err.name, err.message);
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                    showPermError(
+                        'تم رفض إذن الكاميرا! لحل المشكلة:\n\n' +
+                        '📱 على الهاتف:\n' +
+                        '• اذهب إلى إعدادات الجهاز ← التطبيقات ← اختر المتصفح/التطبيق ← الأذونات ← الكاميرا ← السماح\n\n' +
+                        '💻 على الكمبيوتر:\n' +
+                        '• اضغط على أيقونة القفل 🔒 بجانب عنوان الموقع ← الكاميرا ← السماح\n' +
+                        '• ثم أعد تحميل الصفحة'
+                    );
+                    resetStartBtn();
+                    return;
+                }
+                if (err.name === 'NotFoundError') {
+                    showPermError('لم يتم العثور على كاميرا! تأكد من أن جهازك يحتوي على كاميرا وأنها غير مستخدمة من تطبيق آخر.');
+                    resetStartBtn();
+                    return;
+                }
+                if (err.name === 'NotReadableError') {
+                    showPermError('الكاميرا مستخدمة حالياً من تطبيق آخر. أغلق التطبيقات الأخرى وأعد المحاولة.');
+                    resetStartBtn();
+                    return;
+                }
+                // If not a permission/hardware error, try next config
+                if (i === configs.length - 1) {
+                    showPermError('تعذر الوصول للكاميرا: ' + (err.message || err.name) + '\nجرّب متصفحاً مختلفاً أو تحقق من إعدادات الأذونات.');
+                    resetStartBtn();
+                    return;
+                }
+            }
+        }
+
+        if (!stream) {
+            showPermError('تعذر فتح الكاميرا. تأكد من الأذونات وأعد المحاولة.');
+            resetStartBtn();
+            return;
+        }
+
+        // Success! Camera stream obtained
+        cameraStream = stream;
+        videoEl.srcObject = stream;
+
+        try {
+            await videoEl.play();
+        } catch(e) {
+            console.warn('Video play warning:', e);
+        }
+
+        // Update UI
+        camDot.classList.add('active');
+        camText.textContent = 'الكاميرا: متصلة ✓';
+
+        // Hide permission screen, show loading
+        permScreen.classList.add('hidden');
+        loadingOverlay.classList.remove('hidden');
+
+        // Initialize MediaPipe
+        initMediaPipe(stream);
+    };
+
+    function showPermError(msg) {
+        permError.style.display = 'block';
+        permError.textContent = msg;
+        permError.style.whiteSpace = 'pre-line';
+        retryBtn.style.display = 'inline-block';
+    }
+
+    function resetStartBtn() {
+        const btn = document.getElementById('start-camera-btn');
+        btn.textContent = '📹 تشغيل الكاميرا والبدء';
+        btn.style.pointerEvents = '';
+        btn.style.opacity = '';
+    }
+
+    // ====== Handle page unload - release camera ======
+    window.addEventListener('beforeunload', () => {
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(t => t.stop());
+        }
+        if (wakeLock) {
+            wakeLock.release().catch(()=>{});
+        }
+    });
+
+    // ====== Auto-check if camera permission already granted ======
+    (async function checkExistingPermission() {
+        try {
+            if (navigator.permissions && navigator.permissions.query) {
+                const result = await navigator.permissions.query({ name: 'camera' });
+                if (result.state === 'granted') {
+                    console.log('Camera permission already granted, auto-starting...');
+                    // Small delay for page to finish loading
+                    setTimeout(() => requestCameraAccess(), 800);
+                }
+            }
+        } catch(e) {
+            // permissions.query not supported for camera in some browsers
+            console.log('Permission query not available');
+        }
+    })();
+
+    </script>
+
+</body>
+</html>
